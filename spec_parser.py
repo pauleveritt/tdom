@@ -32,6 +32,11 @@ class TDOMSpec:
     component_syntax: dict[str, str]
     attribute_patterns: dict[str, dict]
     boolean_attributes: dict[str, list[dict]] | None = None
+    text_content: dict[str, list[dict]] | None = None
+    comments: dict[str, list[dict]] | None = None
+    doctype: dict[str, list[dict]] | None = None
+    kebab_case_conversion: dict[str, str] | None = None
+    short_circuit_evaluation: dict[str, list[dict]] | None = None
 
 
 class SpecificationParser:
@@ -51,6 +56,11 @@ class SpecificationParser:
             component_syntax=self._extract_component_syntax(),
             attribute_patterns=self._extract_attribute_patterns(),
             boolean_attributes=self._extract_boolean_attributes(),
+            text_content=self._extract_text_content(),
+            comments=self._extract_comments(),
+            doctype=self._extract_doctype(),
+            kebab_case_conversion=self._extract_kebab_case_conversion(),
+            short_circuit_evaluation=self._extract_short_circuit_evaluation(),
         )
 
     def _parse_special_attributes(self) -> dict[str, SpecialAttributeInfo]:
@@ -346,8 +356,28 @@ class SpecificationParser:
             "spread": {"pattern": "{attrs}", "description": "Spread dict into attributes"},
         }
 
-        # Could enhance this to extract patterns from the specification
-        # For now, return the standard patterns
+        # Try to find the "Mixed Static and Dynamic" example from spec
+        mixed_pattern = r"\*\*Mixed Static and Dynamic:\*\*\n\n```python\n(.*?)\n```"
+        mixed_match = re.search(mixed_pattern, self.content, re.DOTALL)
+
+        if mixed_match:
+            code_text = mixed_match.group(1)
+            lines = code_text.split("\n")
+            code_lines = []
+            output = None
+
+            for line in lines:
+                if line.strip().startswith("# Output:"):
+                    output = line.split("# Output:")[-1].strip()
+                elif not line.strip().startswith("#") or not output:
+                    code_lines.append(line)
+
+            code = "\n".join(code_lines).strip()
+            if code and output:
+                patterns["multiple_interpolations"]["example"] = {
+                    "code": code,
+                    "output": output
+                }
 
         return patterns
 
@@ -371,6 +401,132 @@ class SpecificationParser:
             "examples": examples,
         }
 
+    def _extract_text_content(self) -> dict[str, list[dict]]:
+        """Extract text content examples from specification."""
+        # Find the Text Content section
+        pattern = r"### Text Content\n\n(.*?)(?=\n###|\n##|\Z)"
+        match = re.search(pattern, self.content, re.DOTALL)
+
+        if not match:
+            return {}
+
+        section_content = match.group(1)
+        examples = self._extract_examples(section_content)
+
+        if not examples:
+            return {}
+
+        return {
+            "description": "Text content handling including plain text, automatic escaping, and HTML entities",
+            "examples": examples,
+        }
+
+    def _extract_comments(self) -> dict[str, list[dict]]:
+        """Extract HTML comment examples from specification."""
+        # Find the Comments section
+        pattern = r"### Comments\n\n(.*?)(?=\n###|\n##|\Z)"
+        match = re.search(pattern, self.content, re.DOTALL)
+
+        if not match:
+            return {}
+
+        section_content = match.group(1)
+        examples = self._extract_examples(section_content)
+
+        if not examples:
+            return {}
+
+        return {
+            "description": "HTML comments in templates",
+            "examples": examples,
+        }
+
+    def _extract_doctype(self) -> dict[str, list[dict]]:
+        """Extract DOCTYPE examples from specification."""
+        # Find the DOCTYPE section
+        pattern = r"### DOCTYPE\n\n(.*?)(?=\n###|\n##|\Z)"
+        match = re.search(pattern, self.content, re.DOTALL)
+
+        if not match:
+            return {}
+
+        section_content = match.group(1)
+        examples = self._extract_examples(section_content)
+
+        if not examples:
+            return {}
+
+        return {
+            "description": "DOCTYPE declarations in templates",
+            "examples": examples,
+        }
+
+    def _extract_kebab_case_conversion(self) -> dict[str, str]:
+        """Extract kebab-case to snake_case conversion rules."""
+        # Look for Issue #58 or kebab case documentation
+        pattern = r"(Issue #58: Kebab Case Attributes|kebab.*case.*snake.*case)(.*?)(?=\n####|\n###|\n##|\Z)"
+        match = re.search(pattern, self.content, re.DOTALL | re.IGNORECASE)
+
+        if not match:
+            return {}
+
+        section_content = match.group(2)
+
+        # Extract example if present
+        example_match = re.search(r"```python\n(.*?)\n```", section_content, re.DOTALL)
+        example_code = ""
+        if example_match:
+            example_code = example_match.group(1)
+
+        return {
+            "description": "Hyphens in attribute names are converted to underscores in component parameters",
+            "rule": "kebab-case → snake_case",
+            "example": example_code if example_code else "# Invocation: data-user-id={123}\n# Parameter: data_user_id: int",
+        }
+
+    def _extract_short_circuit_evaluation(self) -> dict[str, list[dict]]:
+        """Extract short-circuit evaluation examples from specification."""
+        # Find the Short-Circuit Evaluation section
+        pattern = r"\*\*Short-Circuit Evaluation:\*\*(.*?)(?=\n###|\n##|\Z)"
+        match = re.search(pattern, self.content, re.DOTALL)
+
+        if not match:
+            return {}
+
+        section_content = match.group(1)
+
+        # Extract all examples from the entire short-circuit section
+        examples = []
+
+        # Get all code blocks in this section
+        code_blocks = re.finditer(r"```python\n(.*?)\n```", section_content, re.DOTALL)
+
+        for match in code_blocks:
+            code_text = match.group(1)
+            lines = code_text.split("\n")
+            code_lines = []
+            output = None
+
+            for line in lines:
+                if line.strip().startswith("# Output:"):
+                    output = line.split("# Output:")[-1].strip()
+                elif line.strip().startswith("#") and not output:
+                    continue
+                else:
+                    code_lines.append(line)
+
+            code = "\n".join(code_lines).strip()
+            if code and output:
+                examples.append({"code": code, "output": output})
+
+        if not examples:
+            return {}
+
+        return {
+            "description": "Python's and/or operators with short-circuit evaluation for conditional rendering",
+            "examples": examples,
+        }
+
 
 if __name__ == "__main__":
     # Example usage: parse specification and print results
@@ -390,5 +546,15 @@ if __name__ == "__main__":
 
         if spec.boolean_attributes:
             print(f"Boolean attributes: {len(spec.boolean_attributes.get('examples', []))} examples")
+        if spec.text_content:
+            print(f"Text content: {len(spec.text_content.get('examples', []))} examples")
+        if spec.comments:
+            print(f"Comments: {len(spec.comments.get('examples', []))} examples")
+        if spec.doctype:
+            print(f"DOCTYPE: {len(spec.doctype.get('examples', []))} examples")
+        if spec.kebab_case_conversion:
+            print(f"Kebab-case conversion: {spec.kebab_case_conversion.get('rule', 'documented')}")
+        if spec.short_circuit_evaluation:
+            print(f"Short-circuit evaluation: {len(spec.short_circuit_evaluation.get('examples', []))} examples")
     else:
         print(f"Specification file not found: {spec_path}")

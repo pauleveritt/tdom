@@ -449,11 +449,50 @@ html(t'{message if show_message else not_message}')
 
 **Short-Circuit Evaluation:**
 
+Python's `and` and `or` operators use short-circuit evaluation. The `and` operator
+returns the first falsy value encountered, or the last value if all are truthy:
+
 ```python
 show_warning = False
 warning = t'<div class="alert">Warning</div>'
 html(t"<main>{show_warning and warning}</main>")
 # Output: <main></main>
+```
+
+**Chaining with `and`:**
+
+```python
+show_warning = t'<b>True</b>'
+warning = t'<div class="alert">Warning message</div>'
+html(t"<main>{show_warning and show_warning and warning}</main>")
+# Output: <main><div class="alert">Warning message</div></main>
+```
+
+**Using `or` for Fallbacks:**
+
+The `or` operator returns the first truthy value, or the last value if all are falsy:
+
+```python
+user_name = ""
+default_name = "Guest"
+html(t"<p>Hello, {user_name or default_name}!</p>")
+# Output: <p>Hello, Guest!</p>
+```
+
+**Falsy Values in TDOM:**
+
+TDOM follows standard Python truthiness rules. Falsy values include:
+- `False`, `None`
+- `0`, `0.0`
+- Empty sequences: `""`, `[]`, `{}`
+
+When a falsy value is returned by short-circuit evaluation, TDOM omits it from
+the output:
+
+```python
+counter = 0
+html(t"<div>Count: {counter and t'<span>{counter}</span>'}</div>")
+# Output: <div>Count: </div>
 ```
 
 ### Looping

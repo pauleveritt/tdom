@@ -45,6 +45,11 @@ def main():
         "component_syntax": spec.component_syntax,
         "attribute_patterns": spec.attribute_patterns,
         "boolean_attributes": spec.boolean_attributes,
+        "text_content": spec.text_content,
+        "comments": spec.comments,
+        "doctype": spec.doctype,
+        "kebab_case_conversion": spec.kebab_case_conversion,
+        "short_circuit_evaluation": spec.short_circuit_evaluation,
     }
 
     # Write to file
@@ -64,6 +69,16 @@ def main():
     print(f"  Attribute patterns: {len(spec.attribute_patterns)}")
     if spec.boolean_attributes:
         print(f"  Boolean attributes: {len(spec.boolean_attributes.get('examples', []))} examples")
+    if spec.text_content:
+        print(f"  Text content: {len(spec.text_content.get('examples', []))} examples")
+    if spec.comments:
+        print(f"  Comments: {len(spec.comments.get('examples', []))} examples")
+    if spec.doctype:
+        print(f"  DOCTYPE: {len(spec.doctype.get('examples', []))} examples")
+    if spec.kebab_case_conversion:
+        print(f"  Kebab-case conversion: documented")
+    if spec.short_circuit_evaluation:
+        print(f"  Short-circuit evaluation: {len(spec.short_circuit_evaluation.get('examples', []))} examples")
 
     return 0
 

@@ -71,16 +71,16 @@
   },
   "void_elements": [
     "link",
-    "hr",
-    "br",
-    "meta",
     "input",
-    "img"
+    "br",
+    "img",
+    "meta",
+    "hr"
   ],
   "content_elements": [
+    "textarea",
     "style",
     "script",
-    "textarea",
     "title"
   ],
   "format_specifiers": {
@@ -105,7 +105,11 @@
     },
     "multiple_interpolations": {
       "pattern": "attr=\"{val1}-{val2}\"",
-      "description": "Mixed static and dynamic"
+      "description": "Mixed static and dynamic",
+      "example": {
+        "code": "counter = 3\nhtml(t'<div data-id=\"item-{counter}-suffix\"></div>')",
+        "output": "<div data-id=\"item-3-suffix\"></div>"
+      }
     },
     "spread": {
       "pattern": "{attrs}",
@@ -126,6 +130,67 @@
       {
         "code": "html(t\"<input disabled>\")",
         "output": "<input disabled />"
+      }
+    ]
+  },
+  "text_content": {
+    "description": "Text content handling including plain text, automatic escaping, and HTML entities",
+    "examples": [
+      {
+        "code": "html(t\"Hello, world!\")",
+        "output": "Hello, world!"
+      },
+      {
+        "code": "user_input = \"<script>alert('xss')</script>\"\nhtml(t\"<p>{user_input}</p>\")",
+        "output": "<p>&lt;script&gt;alert('xss')&lt;/script&gt;</p>"
+      },
+      {
+        "code": "html(t\"Panini&apos;s\")",
+        "output": "Panini's"
+      }
+    ]
+  },
+  "comments": {
+    "description": "HTML comments in templates",
+    "examples": [
+      {
+        "code": "html(t\"<!-- This is a comment -->\")",
+        "output": "<!--This is a comment-->"
+      }
+    ]
+  },
+  "doctype": {
+    "description": "DOCTYPE declarations in templates",
+    "examples": [
+      {
+        "code": "html(t\"<!DOCTYPE html><div>Content</div>\")",
+        "output": "<!DOCTYPE html><div>Content</div>"
+      }
+    ]
+  },
+  "kebab_case_conversion": {
+    "description": "Hyphens in attribute names are converted to underscores in component parameters",
+    "rule": "kebab-case \u2192 snake_case",
+    "example": "# Invocation: data-user-id={123}\n# Parameter: data_user_id: int"
+  },
+  "short_circuit_evaluation": {
+    "description": "Python's and/or operators with short-circuit evaluation for conditional rendering",
+    "examples": [
+      {
+        "code": "show_warning = False\nwarning = t'<div class=\"alert\">Warning</div>'\nhtml(t\"<main>{show_warning and warning}</main>\")",
+        "output": "<main></main>"
+      },
+      {
+        "code": "show_warning = t'<b>True</b>'\nwarning = t'<div class=\"alert\">Warning message</div>'\nhtml(t\"<main>{show_warning and show_warning and warning}</main>\")",
+        "output": "<main><div class=\"alert\">Warning message</div></main>"
+      },
+      {
+        "code": "user_name = \"\"\ndefault_name = \"Guest\"\nhtml(t\"<p>Hello, {user_name or default_name}!</p>\")",
+        "output": "<p>Hello, Guest!</p>"
+      },
+      {
+        "code": "counter = 0\nhtml(t\"<div>Count: {counter and t'<span>{counter}</span>'}</div>\")",
+        "output": "<div>Count: </div>"
       }
     ]
   }

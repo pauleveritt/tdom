@@ -81,10 +81,49 @@ Code example with expected output.
 
 ```typescript
 {
-  "code": string,     // Python code snippet
+  "code": string,     // Python code snippet (display only, not executed)
   "output": string    // Expected HTML output
 }
 ```
+
+**Important: Code Examples Are Display-Only**
+
+The `code` field contains **complete, executable Python code snippets** stored as JSON strings. However, these code examples are **never executed** by the LSP or other consumers of this dataset. They are purely for **documentation and display purposes**.
+
+**What the code field contains:**
+
+```json
+{
+  "code": "classes = [\"btn\", \"active\"]\nhtml(t'<button class={classes}>Click</button>')",
+  "output": "<button class=\"btn active\">Click</button>"
+}
+```
+
+The code string includes:
+- Variable setup/context (e.g., `classes = [...]`)
+- The actual tdom template call (e.g., `html(t'...')`)
+- Newlines represented as `\n` for multi-line snippets
+
+**How it's used (NOT executed):**
+
+1. **Display in documentation** - Shown to users as syntax-highlighted examples
+2. **Hover tooltips** - LSP displays code in markdown code blocks
+3. **Completion examples** - Pattern extraction for snippet suggestions
+4. **Testing reference** - Humans can verify behavior matches docs
+
+The LSP reads these code strings and displays them like this:
+
+```python
+# Hover tooltip shows:
+**Examples:**
+```python
+classes = ["btn", "active"]
+html(t'<button class={classes}>Click</button>')
+```
+*Output:* `<button class="btn active">Click</button>`
+```
+
+**Security note:** Since code examples are never passed to `eval()`, `exec()`, or `compile()`, there are no security concerns. The strings are treated as static text/documentation, similar to how tools like Sphinx or MkDocs handle code examples in documentation.
 
 ### AttributePattern
 
