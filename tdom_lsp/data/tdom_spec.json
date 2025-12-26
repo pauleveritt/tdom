@@ -1,0 +1,115 @@
+{
+  "special_attributes": {
+    "class": {
+      "name": "class",
+      "description": "The `class` attribute has special handling for flexible composition.",
+      "type_hint": "list[str] | dict[str, bool] | str",
+      "examples": [
+        {
+          "code": "classes = [\"btn\", \"btn-primary\", \"active\"]\nhtml(t'<button class={classes}>Click</button>')",
+          "output": "<button class=\"btn btn-primary active\">Click</button>"
+        },
+        {
+          "code": "classes = [\"btn\", {\"active\": True, \"disabled\": False}]\nhtml(t'<button class={classes}>Click</button>')",
+          "output": "<button class=\"btn active\">Click</button>"
+        },
+        {
+          "code": "classes = [\"btn\", \"btn-primary\", {\"active\": True}, None, False and \"disabled\"]\nhtml(t'<button class={classes}>Click</button>')",
+          "output": "<button class=\"btn btn-primary active\">Click</button>"
+        },
+        {
+          "code": "classes1 = [\"btn\", \"btn-primary\"]\nclasses2 = [{\"active\": True}]\nhtml(t'<button class=\"{classes1} {classes2}\">Click</button>')",
+          "output": "<button class=\"['btn', 'btn-primary'] [{'active': True}]\">Click</button>"
+        }
+      ],
+      "special_handling": "Multiple interpolations treated as strings"
+    },
+    "style": {
+      "name": "style",
+      "description": "",
+      "type_hint": "dict[str, str] | str",
+      "examples": [
+        {
+          "code": "styles = {\"color\": \"red\", \"font-weight\": \"bold\", \"margin\": \"10px\"}\nhtml(t\"<p style={styles}>Important</p>\")",
+          "output": "<p style=\"color: red; font-weight: bold; margin: 10px\">Important</p>"
+        },
+        {
+          "code": "html(t'<p style=\"color: red\">Important</p>')",
+          "output": "<p style=\"color: red\">Important</p>"
+        }
+      ],
+      "special_handling": null
+    },
+    "data": {
+      "name": "data",
+      "description": "into individual attributes:",
+      "type_hint": "dict[str, Any]",
+      "examples": [
+        {
+          "code": "data_attrs = {\"user-id\": 123, \"role\": \"admin\"}\nhtml(t\"<div data={data_attrs}>Content</div>\")",
+          "output": "<div data-user-id=\"123\" data-role=\"admin\">Content</div>"
+        }
+      ],
+      "special_handling": null
+    },
+    "aria": {
+      "name": "aria",
+      "description": "into individual attributes:",
+      "type_hint": "dict[str, Any]",
+      "examples": [
+        {
+          "code": "aria_attrs = {\"label\": \"Close dialog\", \"hidden\": True}\nhtml(t\"<div aria={aria_attrs}>Content</div>\")",
+          "output": "<div aria-label=\"Close dialog\" aria-hidden=\"true\">Content</div>"
+        },
+        {
+          "code": "aria_attrs = {\"hidden\": True}\nhtml(t\"<div aria={aria_attrs}>Content</div>\")",
+          "output": "<div aria-hidden=\"true\">Content</div>"
+        }
+      ],
+      "special_handling": "Boolean values converted to strings 'true'/'false'"
+    }
+  },
+  "void_elements": [
+    "hr",
+    "link",
+    "br",
+    "input",
+    "img",
+    "meta"
+  ],
+  "content_elements": [
+    "script",
+    "title",
+    "style",
+    "textarea"
+  ],
+  "format_specifiers": {
+    ":safe": "Mark as Safe HTML",
+    ":unsafe": "Force Escaping",
+    ":safetree": "Parse HTML string into Element tree (proposed)"
+  },
+  "component_syntax": {
+    "self_closing": "<{Heading} />",
+    "with_children": "<{ComponentName}>children</{ComponentName}>",
+    "attribute_conversion": "Hyphens in attributes become underscores in parameters",
+    "children_optional": "children parameter receives empty tuple if not provided"
+  },
+  "attribute_patterns": {
+    "quoted_string": {
+      "pattern": "attr=\"value\"",
+      "description": "Static string attribute"
+    },
+    "interpolated": {
+      "pattern": "attr={value}",
+      "description": "Dynamic interpolated value"
+    },
+    "multiple_interpolations": {
+      "pattern": "attr=\"{val1}-{val2}\"",
+      "description": "Mixed static and dynamic"
+    },
+    "spread": {
+      "pattern": "{attrs}",
+      "description": "Spread dict into attributes"
+    }
+  }
+}
