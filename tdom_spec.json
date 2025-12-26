@@ -70,18 +70,18 @@
     }
   },
   "void_elements": [
-    "img",
-    "meta",
     "link",
-    "br",
     "input",
-    "hr"
+    "hr",
+    "br",
+    "img",
+    "meta"
   ],
   "content_elements": [
     "textarea",
+    "style",
     "script",
-    "title",
-    "style"
+    "title"
   ],
   "format_specifiers": {
     ":safe": "Mark as Safe HTML",
@@ -225,5 +225,107 @@
       "example": "def DefaultHeading() -> Template:\n    return t\"<h1>Default</h1>\"\n\ndef Body(heading: Callable) -> Template:\n    return t\"<body><{heading} /></body>\"\n\nhtml(t\"<{Body} heading={DefaultHeading} />\")",
       "output": "<body><h1>Default</h1></body>"
     }
+  },
+  "diagnostics": {
+    "errors": [
+      {
+        "rule_id": "E001",
+        "title": "Void Element with Children",
+        "severity": "error",
+        "message": "Void element '<{tag}>' cannot have children",
+        "description": "Void elements (br, hr, img, input, meta, link) cannot have children.",
+        "category": "html_structure",
+        "bad_examples": [
+          "html(t\"<br>text</br>\")\nhtml(t\"<img>content</img>\")"
+        ],
+        "example": "# \u274c Error: void elements cannot have children\nhtml(t\"<br>text</br>\")\nhtml(t\"<img>content</img>\")"
+      },
+      {
+        "rule_id": "E002",
+        "title": "Mismatched Component Closing Tags",
+        "severity": "error",
+        "message": "Mismatched closing tag '</{closing_tag}>' for component '<{opening_component}>'",
+        "description": "Component closing tags must match the opening component.",
+        "category": "html_structure",
+        "bad_examples": [
+          "html(t'<{Heading} title=\"Hi\">Content</{OtherComponent}>')"
+        ],
+        "example": "# \u274c Error: mismatched closing tag\nhtml(t'<{Heading} title=\"Hi\">Content</{OtherComponent}>')"
+      },
+      {
+        "rule_id": "E003",
+        "title": "Missing Component Braces",
+        "severity": "error",
+        "message": "Component name must be in curly braces: '<{component}>' should be '<{{{component}}}>'",
+        "description": "Components must be invoked with curly braces.",
+        "category": "component_usage",
+        "good_examples": [
+          "html(t'<{Heading}>Content</{Heading}>')"
+        ],
+        "example": "# \u274c Error: component name must be in curly braces\nhtml(t'<Heading>Content</Heading>')\n\n# \u2713 Correct:\nhtml(t'<{Heading}>Content</{Heading}>')"
+      }
+    ],
+    "warnings": [
+      {
+        "rule_id": "W001",
+        "title": "Content Element Without :safe",
+        "severity": "warning",
+        "message": "Interpolated content in '<{tag}>' should use :safe if content is trusted",
+        "description": "Interpolated content in script, style, textarea, and title tags should use\n`:safe` if the content is trusted, or be avoided entirely.",
+        "category": "html_structure",
+        "good_examples": [
+          "trusted_js = \"console.log('hello');\"\nhtml(t\"<script>{trusted_js:safe}</script>\")",
+          "html(t'<div data-config={json_data}></div><script src=\"app.js\"></script>')"
+        ],
+        "example": "# \u26a0\ufe0f  Warning: Consider using :safe if content is trusted\nuser_script = \"<script>...</script>\"\nhtml(t\"<script>{user_script}</script>\")\n\n# \u2713 Better: Use :safe for trusted content\ntrusted_js = \"console.log('hello');\"\nhtml(t\"<script>{trusted_js:safe}</script>\")\n\n# \u2713 Best: Use external scripts with data attributes\nhtml(t'<div data-config={json_data}></div><script src=\"app.js\"></script>')"
+      },
+      {
+        "rule_id": "W002",
+        "title": "Unescaped User Input",
+        "severity": "warning",
+        "message": "Interpolated value '{variable}' may contain user input - review for XSS vulnerabilities",
+        "description": "Interpolated values that might contain user input should be reviewed for XSS\nvulnerabilities.",
+        "category": "security",
+        "example": "# \u26a0\ufe0f  Warning: Ensure user_input is trusted or properly escaped\nhtml(t\"<div>{user_input}</div>\")\n\n# \u2713 Automatic escaping handles this, but review the data source"
+      },
+      {
+        "rule_id": "W003",
+        "title": "Component Missing children Parameter",
+        "severity": "warning",
+        "message": "Component '{component}' doesn't accept 'children' parameter, content will be ignored",
+        "description": "If children are provided but the component doesn't accept them, they are\nsilently ignored.",
+        "category": "component_usage",
+        "bad_examples": [
+          "def Heading(title: str) -> Template:\n    return t\"<h1>{title}</h1>\"\nhtml(t'<{Heading} title=\"Hi\">Ignored content</{Heading}>')"
+        ],
+        "example": "# \u26a0\ufe0f  Warning: Heading doesn't accept children parameter\ndef Heading(title: str) -> Template:\n    return t\"<h1>{title}</h1>\"\n\nhtml(t'<{Heading} title=\"Hi\">Ignored content</{Heading}>')"
+      }
+    ],
+    "info": [
+      {
+        "rule_id": "I001",
+        "title": "Boolean Attribute Values",
+        "severity": "info",
+        "message": "Attribute '{attribute}' should use boolean value instead of string \"{value}\"",
+        "description": "Boolean attributes should use `{True}` or `{False}` rather than string values.",
+        "category": "attributes",
+        "good_examples": [
+          "html(t'<button disabled={True}>Submit</button>')"
+        ],
+        "example": "# \u2139\ufe0f  Info: Use boolean values for boolean attributes\nhtml(t'<button disabled=\"true\">Submit</button>')  # Suboptimal\n\n# \u2713 Better:\nhtml(t'<button disabled={True}>Submit</button>')"
+      },
+      {
+        "rule_id": "I002",
+        "title": "Empty Fragments",
+        "severity": "info",
+        "message": "Empty template returns empty Fragment - this may be unintentional",
+        "description": "Empty templates return empty Fragments, which is valid but may be unintentional.",
+        "category": "general",
+        "bad_examples": [
+          "result = html(t\"\")"
+        ],
+        "example": "# \u2139\ufe0f  Info: Empty template returns empty Fragment\nresult = html(t\"\")"
+      }
+    ]
   }
 }

@@ -51,6 +51,7 @@ def main():
         "kebab_case_conversion": spec.kebab_case_conversion,
         "short_circuit_evaluation": spec.short_circuit_evaluation,
         "component_examples": spec.component_examples,
+        "diagnostics": spec.diagnostics,
     }
 
     # Write to file
@@ -82,6 +83,8 @@ def main():
         print(f"  Short-circuit evaluation: {len(spec.short_circuit_evaluation.get('examples', []))} examples")
     if spec.component_examples:
         print(f"  Component examples: {len(spec.component_examples)} types")
+    if spec.diagnostics:
+        print(f"  Diagnostics: {len(spec.diagnostics.get('errors', []))} errors, {len(spec.diagnostics.get('warnings', []))} warnings, {len(spec.diagnostics.get('info', []))} info")
 
     return 0
 

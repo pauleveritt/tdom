@@ -38,6 +38,7 @@ class TDOMSpec:
     kebab_case_conversion: dict[str, str] | None = None
     short_circuit_evaluation: dict[str, list[dict]] | None = None
     component_examples: dict[str, dict] | None = None
+    diagnostics: dict[str, dict] | None = None
 
 
 class SpecificationParser:
@@ -63,6 +64,7 @@ class SpecificationParser:
             kebab_case_conversion=self._extract_kebab_case_conversion(),
             short_circuit_evaluation=self._extract_short_circuit_evaluation(),
             component_examples=self._extract_component_examples(),
+            diagnostics=self._extract_diagnostics(),
         )
 
     def _parse_special_attributes(self) -> dict[str, SpecialAttributeInfo]:
@@ -645,6 +647,136 @@ class SpecificationParser:
 
         return component_types if component_types else {}
 
+    def _extract_diagnostics(self) -> dict[str, dict]:
+        """Extract diagnostic rules from specification."""
+        diagnostics = {"errors": [], "warnings": [], "info": []}
+
+        # Find the Static Analysis & Diagnostics section
+        pattern = r"## Static Analysis & Diagnostics\n\n(.*?)(?=\n## [^#]|\Z)"
+        match = re.search(pattern, self.content, re.DOTALL)
+
+        if not match:
+            return {}
+
+        section_content = match.group(1)
+
+        def extract_rule(item_match, severity: str, rule_id_prefix: str, start_id: int):
+            """Extract a single diagnostic rule with enhanced structure."""
+            title = item_match.group(1).strip()
+            description_and_message = item_match.group(2).strip()
+            example_code = item_match.group(3).strip()
+
+            # Generate a rule_id from title
+            rule_id = f"{rule_id_prefix}{start_id:03d}"
+
+            # Try to extract **Message:** line from description
+            message = None
+            description = description_and_message
+
+            # Look for **Message:** `template` pattern
+            message_match = re.search(r"\*\*Message:\*\* `(.*?)`", description_and_message)
+            if message_match:
+                message = message_match.group(1)
+                # Remove the message line from description
+                description = re.sub(r"\n\n\*\*Message:\*\* `.*?`", "", description_and_message).strip()
+            else:
+                # Fallback: try to extract from description or use title
+                if "cannot" in description.lower():
+                    message = description.split(".")[0]
+                elif "should" in description.lower():
+                    message = description.split(".")[0]
+                else:
+                    message = title
+
+            # Parse example code to separate bad/good examples
+            lines = example_code.split("\n")
+            bad_examples = []
+            good_examples = []
+            current_example = []
+            is_good = False
+
+            for line in lines:
+                if line.strip().startswith("# ❌") or line.strip().startswith("# ⚠️") or line.strip().startswith("# ℹ️"):
+                    # Start of bad example
+                    if current_example and not is_good:
+                        bad_examples.append("\n".join(current_example).strip())
+                    current_example = []
+                    is_good = False
+                elif line.strip().startswith("# ✓"):
+                    # Start of good example
+                    if current_example and is_good:
+                        good_examples.append("\n".join(current_example).strip())
+                    current_example = []
+                    is_good = True
+                elif line.strip() and not line.strip().startswith("#"):
+                    current_example.append(line)
+
+            # Add last example
+            if current_example:
+                if is_good:
+                    good_examples.append("\n".join(current_example).strip())
+                else:
+                    bad_examples.append("\n".join(current_example).strip())
+
+            rule = {
+                "rule_id": rule_id,
+                "title": title,
+                "severity": severity,
+                "message": message,
+                "description": description,
+                "category": categorize_rule(title),
+            }
+
+            if bad_examples:
+                rule["bad_examples"] = bad_examples
+            if good_examples:
+                rule["good_examples"] = good_examples
+
+            # Add raw example for backward compatibility
+            rule["example"] = example_code
+
+            return rule
+
+        def categorize_rule(title: str) -> str:
+            """Categorize rule by type for better organization."""
+            title_lower = title.lower()
+            if "element" in title_lower or "tag" in title_lower:
+                return "html_structure"
+            elif "component" in title_lower:
+                return "component_usage"
+            elif "safe" in title_lower or "escap" in title_lower or "xss" in title_lower:
+                return "security"
+            elif "attribute" in title_lower:
+                return "attributes"
+            else:
+                return "general"
+
+        # Extract Errors
+        errors_pattern = r"### Errors \(Must Fix\)\n\n(.*?)(?=\n###|\n##|\Z)"
+        if errors_match := re.search(errors_pattern, section_content, re.DOTALL):
+            errors_content = errors_match.group(1)
+            error_items = re.finditer(r"\*\*(.*?):\*\*\n\n(.*?)\n\n```python\n(.*?)\n```", errors_content, re.DOTALL)
+            for idx, item in enumerate(error_items):
+                diagnostics["errors"].append(extract_rule(item, "error", "E", idx + 1))
+
+        # Extract Warnings
+        warnings_pattern = r"### Warnings \(Should Review\)\n\n(.*?)(?=\n###|\n##|\Z)"
+        if warnings_match := re.search(warnings_pattern, section_content, re.DOTALL):
+            warnings_content = warnings_match.group(1)
+            warning_items = re.finditer(r"\*\*(.*?):\*\*\n\n(.*?)\n\n```python\n(.*?)\n```", warnings_content, re.DOTALL)
+            for idx, item in enumerate(warning_items):
+                diagnostics["warnings"].append(extract_rule(item, "warning", "W", idx + 1))
+
+        # Extract Informational
+        info_pattern = r"### Informational \(Best Practices\)\n\n(.*?)(?=\n###|\n##|\Z)"
+        if info_match := re.search(info_pattern, section_content, re.DOTALL):
+            info_content = info_match.group(1)
+            info_items = re.finditer(r"\*\*(.*?):\*\*\n\n(.*?)\n\n```python\n(.*?)\n```", info_content, re.DOTALL)
+            for idx, item in enumerate(info_items):
+                diagnostics["info"].append(extract_rule(item, "info", "I", idx + 1))
+
+        return diagnostics if any(diagnostics.values()) else {}
+
 
 if __name__ == "__main__":
     # Example usage: parse specification and print results
@@ -676,5 +808,7 @@ if __name__ == "__main__":
             print(f"Short-circuit evaluation: {len(spec.short_circuit_evaluation.get('examples', []))} examples")
         if spec.component_examples:
             print(f"Component examples: {len(spec.component_examples)} types")
+        if spec.diagnostics:
+            print(f"Diagnostics: {len(spec.diagnostics.get('errors', []))} errors, {len(spec.diagnostics.get('warnings', []))} warnings, {len(spec.diagnostics.get('info', []))} info")
     else:
         print(f"Specification file not found: {spec_path}")

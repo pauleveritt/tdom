@@ -305,22 +305,184 @@ Mark string as safe HTML (no escaping)
 
 ### Diagnostics
 
-**Void Element with Children:** Use `void_elements` to detect when a void
-element incorrectly has children:
+The dataset includes a comprehensive diagnostic system for static analysis and LSP
+integration. Diagnostics are organized into three severity levels with structured
+metadata for each rule.
 
-```python
-# ❌ Error: void elements cannot have children
-html(t"<br>text</br>")
+#### Diagnostic Rule Structure
+
+Each diagnostic rule includes:
+
+```typescript
+{
+  rule_id: string,           // Unique identifier (E001, W001, I001)
+  title: string,             // Human-readable title
+  severity: string,          // "error" | "warning" | "info"
+  message: string,           // Python format string template
+  description: string,       // Detailed explanation
+  category: string,          // html_structure | component_usage | security | attributes | general
+  bad_examples: string[],    // Code that triggers the rule
+  good_examples: string[],   // Corrected alternatives (optional)
+  example: string            // Raw example with annotations
+}
 ```
 
-**Content Element Without :safe:** Use `content_elements` to warn about
-unescaped interpolations:
+#### Message Templates
+
+The `message` field uses **Python format string syntax** for dynamic values:
+
+```json
+{
+  "rule_id": "E001",
+  "message": "Void element '<{tag}>' cannot have children"
+}
+```
+
+**LSP Usage:**
+```python
+# LSP detects void element with children
+tag_name = "br"
+message = rule["message"].format(tag=tag_name)
+# Result: "Void element '<br>' cannot have children"
+```
+
+**Common placeholders:**
+- `{tag}` - Element tag name
+- `{attribute}` - Attribute name
+- `{expected}` - Expected value or type
+- `{actual}` - Actual value or type
+- `{component}` - Component name
+
+#### Severity Levels
+
+**Errors (E001-E999):** Critical issues that will cause runtime exceptions
 
 ```python
-# ⚠️  Warning: Consider using :safe if content is trusted
+# E001: Void Element with Children (nodes.py:99)
+html(t"<br>text</br>")
+# ValueError: Void element <br> cannot have children.
+
+# E002: Mismatched Closing Tags (parser.py:223)
+html(t"<div>text</span>")
+# ValueError: Mismatched closing tag </span> for element <div>.
+```
+
+**Warnings (W001-W999):** Potential issues that won't crash but should be reviewed
+
+```python
+# W001: Content Element Without :safe
 user_script = "<script>...</script>"
 html(t"<script>{user_script}</script>")
+# Warning: Consider using :safe if content is trusted
+
+# W002: Unescaped User Input
+html(t"<div>{user_input}</div>")
+# Warning: Review data source for XSS vulnerabilities
 ```
+
+**Info (I001-I999):** Style suggestions and best practices
+
+```python
+# I001: Boolean Attribute Values
+html(t'<button disabled="true">Submit</button>')
+# Info: Use boolean values for boolean attributes
+
+# I002: Empty Fragments
+result = html(t"")
+# Info: Empty template returns empty Fragment
+```
+
+#### Diagnostic Categories
+
+Rules are categorized for filtering and organization:
+
+- **`html_structure`** - HTML/DOM validation (void elements, mismatched tags)
+- **`component_usage`** - Component API usage (missing parameters, wrong types)
+- **`security`** - Security concerns (XSS, unsafe content)
+- **`attributes`** - Attribute best practices (boolean values, naming)
+- **`general`** - Other issues (empty fragments, style)
+
+#### Example Diagnostic Entry
+
+```json
+{
+  "rule_id": "E001",
+  "title": "Void Element with Children",
+  "severity": "error",
+  "message": "Void element '<{tag}>' cannot have children",
+  "description": "Void elements (br, hr, img, input, meta, link) cannot have children.",
+  "category": "html_structure",
+  "bad_examples": [
+    "html(t\"<br>text</br>\")",
+    "html(t\"<img>content</img>\")"
+  ],
+  "example": "# ❌ Error: void elements cannot have children\nhtml(t\"<br>text</br>\")\nhtml(t\"<img>content</img>\")"
+}
+```
+
+#### LSP Integration
+
+**Displaying Diagnostics:**
+
+```python
+# LSP server implementation
+def check_void_elements(element: Element, spec: TDOMSpec) -> Diagnostic | None:
+    if element.tag in spec["void_elements"] and element.has_children:
+        rule = spec["diagnostics"]["errors"][0]  # E001
+        return Diagnostic(
+            code=rule["rule_id"],
+            severity=DiagnosticSeverity.Error,
+            message=rule["message"].format(tag=element.tag),
+            range=element.range,
+            source="tdom"
+        )
+    return None
+```
+
+**Providing Code Actions:**
+
+```python
+# Offer quick fixes based on good_examples
+if "good_examples" in rule:
+    for example in rule["good_examples"]:
+        code_actions.append(CodeAction(
+            title=f"Fix: {extract_description(example)}",
+            kind=CodeActionKind.QuickFix,
+            edit=generate_edit(example)
+        ))
+```
+
+**Categorizing Diagnostics:**
+
+```python
+# Filter diagnostics by category
+security_rules = [
+    rule for rule in all_rules
+    if rule["category"] == "security"
+]
+
+# Show only errors in strict mode
+if strict_mode:
+    enabled_rules = [
+        rule for rule in all_rules
+        if rule["severity"] == "error"
+    ]
+```
+
+#### Hybrid Diagnostic System
+
+The diagnostic system captures both:
+
+1. **Runtime errors** - Correspond to actual Python exceptions in the codebase
+   - Each error rule can reference its source location (e.g., `nodes.py:99`)
+   - Message templates match the actual exception messages
+
+2. **Static analysis warnings** - Defined in specification for LSP/IDE tooling
+   - Won't cause runtime errors but indicate potential issues
+   - Include security warnings, style suggestions, and best practices
+
+This hybrid approach provides comprehensive validation while keeping all rules
+documented in one place.
 
 ### Signature Help
 

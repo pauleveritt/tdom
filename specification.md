@@ -699,6 +699,129 @@ All nodes implement `__html__()` and can be converted to strings with `str()`.
 7. **Placeholder collisions** are automatically avoided by the parser using
    prefix AND suffix markers
 
+## Static Analysis & Diagnostics
+
+This section documents validation rules and diagnostics that LSP servers and
+static analysis tools should implement to catch common errors and provide
+helpful warnings.
+
+### Errors (Must Fix)
+
+**Void Element with Children:**
+
+Void elements (br, hr, img, input, meta, link) cannot have children.
+
+**Message:** `Void element '<{tag}>' cannot have children`
+
+```python
+# ❌ Error: void elements cannot have children
+html(t"<br>text</br>")
+html(t"<img>content</img>")
+```
+
+**Mismatched Component Closing Tags:**
+
+Component closing tags must match the opening component.
+
+**Message:** `Mismatched closing tag '</{closing_tag}>' for component '<{opening_component}>'`
+
+```python
+# ❌ Error: mismatched closing tag
+html(t'<{Heading} title="Hi">Content</{OtherComponent}>')
+```
+
+**Missing Component Braces:**
+
+Components must be invoked with curly braces.
+
+**Message:** `Component name must be in curly braces: '<{component}>' should be '<{{{component}}}>'`
+
+```python
+# ❌ Error: component name must be in curly braces
+html(t'<Heading>Content</Heading>')
+
+# ✓ Correct:
+html(t'<{Heading}>Content</{Heading}>')
+```
+
+### Warnings (Should Review)
+
+**Content Element Without :safe:**
+
+Interpolated content in script, style, textarea, and title tags should use
+`:safe` if the content is trusted, or be avoided entirely.
+
+**Message:** `Interpolated content in '<{tag}>' should use :safe if content is trusted`
+
+```python
+# ⚠️  Warning: Consider using :safe if content is trusted
+user_script = "<script>...</script>"
+html(t"<script>{user_script}</script>")
+
+# ✓ Better: Use :safe for trusted content
+trusted_js = "console.log('hello');"
+html(t"<script>{trusted_js:safe}</script>")
+
+# ✓ Best: Use external scripts with data attributes
+html(t'<div data-config={json_data}></div><script src="app.js"></script>')
+```
+
+**Unescaped User Input:**
+
+Interpolated values that might contain user input should be reviewed for XSS
+vulnerabilities.
+
+**Message:** `Interpolated value '{variable}' may contain user input - review for XSS vulnerabilities`
+
+```python
+# ⚠️  Warning: Ensure user_input is trusted or properly escaped
+html(t"<div>{user_input}</div>")
+
+# ✓ Automatic escaping handles this, but review the data source
+```
+
+**Component Missing children Parameter:**
+
+If children are provided but the component doesn't accept them, they are
+silently ignored.
+
+**Message:** `Component '{component}' doesn't accept 'children' parameter, content will be ignored`
+
+```python
+# ⚠️  Warning: Heading doesn't accept children parameter
+def Heading(title: str) -> Template:
+    return t"<h1>{title}</h1>"
+
+html(t'<{Heading} title="Hi">Ignored content</{Heading}>')
+```
+
+### Informational (Best Practices)
+
+**Boolean Attribute Values:**
+
+Boolean attributes should use `{True}` or `{False}` rather than string values.
+
+**Message:** `Attribute '{attribute}' should use boolean value instead of string "{value}"`
+
+```python
+# ℹ️  Info: Use boolean values for boolean attributes
+html(t'<button disabled="true">Submit</button>')  # Suboptimal
+
+# ✓ Better:
+html(t'<button disabled={True}>Submit</button>')
+```
+
+**Empty Fragments:**
+
+Empty templates return empty Fragments, which is valid but may be unintentional.
+
+**Message:** `Empty template returns empty Fragment - this may be unintentional`
+
+```python
+# ℹ️  Info: Empty template returns empty Fragment
+result = html(t"")
+```
+
 ## GitHub Issues and Discussions - Design Decisions
 
 ### Closed Issues - Resolved Problems
