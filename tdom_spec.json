@@ -70,18 +70,18 @@
     }
   },
   "void_elements": [
-    "link",
-    "input",
-    "br",
     "img",
     "meta",
+    "link",
+    "br",
+    "input",
     "hr"
   ],
   "content_elements": [
     "textarea",
-    "style",
     "script",
-    "title"
+    "title",
+    "style"
   ],
   "format_specifiers": {
     ":safe": "Mark as Safe HTML",
@@ -193,5 +193,37 @@
         "output": "<div>Count: </div>"
       }
     ]
+  },
+  "component_examples": {
+    "basic_function": {
+      "description": "Simple function component returning a Template",
+      "example": "def Heading() -> Template:\n    return t\"<h1>My Title</h1>\"\n\nhtml(t\"<{Heading} />\")",
+      "output": "<h1>My Title</h1>"
+    },
+    "with_props": {
+      "description": "Component accepting props as function arguments",
+      "example": "def Heading(title: str) -> Template:\n    return t\"<h1>{title}</h1>\"\n\nhtml(t'<{Heading} title=\"My Title\" />')",
+      "output": "<h1>My Title</h1>"
+    },
+    "with_children": {
+      "description": "Component accepting children as iterable",
+      "example": "from typing import Iterable\nfrom tdom import Node\n\ndef Heading(children: Iterable[Node], title: str) -> Node:\n    return html(t\"<h1>{title}</h1><div>{children}</div>\")\n\nhtml(t'<{Heading} title=\"My Title\">Child</{Heading}>')",
+      "output": "<h1>My Title</h1><div>Child</div>"
+    },
+    "generator": {
+      "description": "Generator component yielding templates",
+      "example": "def Todos() -> Iterable[Template]:\n    for todo in [\"first\", \"second\", \"third\"]:\n        yield t\"<li>{todo}</li>\"\n\nhtml(t\"<ul><{Todos} /></ul>\")",
+      "output": "<ul><li>first</li><li>second</li><li>third</li></ul>"
+    },
+    "class_based": {
+      "description": "Dataclass component with __call__ method",
+      "example": "from dataclasses import dataclass\n\n@dataclass\nclass Card:\n    children: Iterable[Node]\n    title: str\n    subtitle: str | None = None\n\n    def __call__(self) -> Node:\n        return html(t\"\"\"\n            <div class='card'>\n                <h2>{self.title}</h2>\n                {self.subtitle and t'<h3>{self.subtitle}</h3>'}\n                <div class=\"content\">{self.children}</div>\n            </div>\n        \"\"\")\n\nhtml(t\"<{Card} title='My Card' subtitle='Subtitle'><p>Content</p></{Card}>\")",
+      "output": "<div class='card'><h2>My Card</h2><h3>Subtitle</h3><div class=\"content\"><p>Content</p></div></div>"
+    },
+    "component_as_prop": {
+      "description": "Passing a component as a prop to another component",
+      "example": "def DefaultHeading() -> Template:\n    return t\"<h1>Default</h1>\"\n\ndef Body(heading: Callable) -> Template:\n    return t\"<body><{heading} /></body>\"\n\nhtml(t\"<{Body} heading={DefaultHeading} />\")",
+      "output": "<body><h1>Default</h1></body>"
+    }
   }
 }

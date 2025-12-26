@@ -50,6 +50,7 @@ def main():
         "doctype": spec.doctype,
         "kebab_case_conversion": spec.kebab_case_conversion,
         "short_circuit_evaluation": spec.short_circuit_evaluation,
+        "component_examples": spec.component_examples,
     }
 
     # Write to file
@@ -79,6 +80,8 @@ def main():
         print(f"  Kebab-case conversion: documented")
     if spec.short_circuit_evaluation:
         print(f"  Short-circuit evaluation: {len(spec.short_circuit_evaluation.get('examples', []))} examples")
+    if spec.component_examples:
+        print(f"  Component examples: {len(spec.component_examples)} types")
 
     return 0
 

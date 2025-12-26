@@ -256,6 +256,9 @@ A component is a Python callable (function or class) that returns HTML content.
 ```python
 def Heading() -> Template:
     return t"<h1>My Title</h1>"
+
+html(t"<{Heading} />")
+# Output: <h1>My Title</h1>
 ```
 
 **Component with Props:**
@@ -263,6 +266,9 @@ def Heading() -> Template:
 ```python
 def Heading(title: str) -> Template:
     return t"<h1>{title}</h1>"
+
+html(t'<{Heading} title="My Title" />')
+# Output: <h1>My Title</h1>
 ```
 
 **Component with Children:**
@@ -273,6 +279,9 @@ from tdom import Node
 
 def Heading(children: Iterable[Node], title: str) -> Node:
     return html(t"<h1>{title}</h1><div>{children}</div>")
+
+html(t'<{Heading} title="My Title">Child</{Heading}>')
+# Output: <h1>My Title</h1><div>Child</div>
 ```
 
 **Component with All Features:**
@@ -383,6 +392,7 @@ class Card:
         """)
 
 html(t"<{Card} title='My Card' subtitle='Subtitle'><p>Content</p></{Card}>")
+# Output: <div class='card'><h2>My Card</h2><h3>Subtitle</h3><div class="content"><p>Content</p></div></div>
 ```
 
 ### Passing Components as Props

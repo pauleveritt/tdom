@@ -37,6 +37,7 @@ class TDOMSpec:
     doctype: dict[str, list[dict]] | None = None
     kebab_case_conversion: dict[str, str] | None = None
     short_circuit_evaluation: dict[str, list[dict]] | None = None
+    component_examples: dict[str, dict] | None = None
 
 
 class SpecificationParser:
@@ -61,6 +62,7 @@ class SpecificationParser:
             doctype=self._extract_doctype(),
             kebab_case_conversion=self._extract_kebab_case_conversion(),
             short_circuit_evaluation=self._extract_short_circuit_evaluation(),
+            component_examples=self._extract_component_examples(),
         )
 
     def _parse_special_attributes(self) -> dict[str, SpecialAttributeInfo]:
@@ -527,6 +529,122 @@ class SpecificationParser:
             "examples": examples,
         }
 
+    def _extract_component_examples(self) -> dict[str, dict]:
+        """Extract component examples from specification."""
+        component_types = {}
+
+        # Helper to extract output from code if present
+        def extract_output_from_code(code: str) -> tuple[str, str | None]:
+            """Extract output from assert or # Output: comment."""
+            lines = code.split("\n")
+            code_lines = []
+            output = None
+
+            for line in lines:
+                if line.strip().startswith("# Output:"):
+                    output = line.split("# Output:")[-1].strip()
+                elif "assert str(" in line and "==" in line:
+                    # Extract from assertion: assert str(result) == '<expected>'
+                    match = re.search(r"==\s*['\"](.+?)['\"]", line)
+                    if match:
+                        output = match.group(1)
+                elif not line.strip().startswith("#") or "Output:" in line:
+                    code_lines.append(line)
+
+            return "\n".join(code_lines).strip(), output
+
+        # Extract basic function component
+        basic_pattern = r"\*\*Basic Function Component:\*\*\n\n```python\n(.*?)\n```"
+        if match := re.search(basic_pattern, self.content, re.DOTALL):
+            code, output = extract_output_from_code(match.group(1))
+            component_types["basic_function"] = {
+                "description": "Simple function component returning a Template",
+                "example": code
+            }
+            if output:
+                component_types["basic_function"]["output"] = output
+
+        # Extract component with props
+        props_pattern = r"\*\*Component with Props:\*\*\n\n```python\n(.*?)\n```"
+        if match := re.search(props_pattern, self.content, re.DOTALL):
+            code, output = extract_output_from_code(match.group(1))
+            component_types["with_props"] = {
+                "description": "Component accepting props as function arguments",
+                "example": code
+            }
+            if output:
+                component_types["with_props"]["output"] = output
+
+        # Extract component with children
+        children_pattern = r"\*\*Component with Children:\*\*\n\n```python\n(.*?)\n```"
+        if match := re.search(children_pattern, self.content, re.DOTALL):
+            code, output = extract_output_from_code(match.group(1))
+            component_types["with_children"] = {
+                "description": "Component accepting children as iterable",
+                "example": code
+            }
+            if output:
+                component_types["with_children"]["output"] = output
+
+        # Extract Generator Components
+        gen_pattern = r"### Generator Components\n\n.*?\n\n```python\n(.*?)\n```"
+        if match := re.search(gen_pattern, self.content, re.DOTALL):
+            code_text = match.group(1)
+            lines = code_text.split("\n")
+            code_lines = []
+            output = None
+
+            for line in lines:
+                if line.strip().startswith("# Output:"):
+                    output = line.split("# Output:")[-1].strip()
+                elif line.strip().startswith("#") and not output:
+                    continue
+                else:
+                    code_lines.append(line)
+
+            code = "\n".join(code_lines).strip()
+            component_types["generator"] = {
+                "description": "Generator component yielding templates",
+                "example": code,
+                "output": output if output else None
+            }
+
+        # Extract Class-Based Components
+        class_pattern = r"### Class-Based Components\n\n.*?\n\n```python\n(.*?)\n```"
+        if match := re.search(class_pattern, self.content, re.DOTALL):
+            code, output = extract_output_from_code(match.group(1))
+            component_types["class_based"] = {
+                "description": "Dataclass component with __call__ method",
+                "example": code
+            }
+            if output:
+                component_types["class_based"]["output"] = output
+
+        # Extract Passing Components as Props
+        props_comp_pattern = r"### Passing Components as Props\n\n.*?\n\n```python\n(.*?)\n```"
+        if match := re.search(props_comp_pattern, self.content, re.DOTALL):
+            code_text = match.group(1)
+            lines = code_text.split("\n")
+            code_lines = []
+            output = None
+
+            for line in lines:
+                if line.strip().startswith("# Output:"):
+                    output = line.split("# Output:")[-1].strip()
+                elif line.strip().startswith("#") and not output:
+                    continue
+                else:
+                    code_lines.append(line)
+
+            code = "\n".join(code_lines).strip()
+            component_types["component_as_prop"] = {
+                "description": "Passing a component as a prop to another component",
+                "example": code,
+                "output": output if output else None
+            }
+
+        return component_types if component_types else {}
+
 
 if __name__ == "__main__":
     # Example usage: parse specification and print results
@@ -556,5 +674,7 @@ if __name__ == "__main__":
             print(f"Kebab-case conversion: {spec.kebab_case_conversion.get('rule', 'documented')}")
         if spec.short_circuit_evaluation:
             print(f"Short-circuit evaluation: {len(spec.short_circuit_evaluation.get('examples', []))} examples")
+        if spec.component_examples:
+            print(f"Component examples: {len(spec.component_examples)} types")
     else:
         print(f"Specification file not found: {spec_path}")
